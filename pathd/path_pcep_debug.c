@@ -1305,11 +1305,9 @@ void _format_path_hop(int ps, struct path_hop *hop)
 				     &hop->nai.remote_addr.ipaddr_v6);
 			break;
 		case PCEP_SR_SUBOBJ_NAI_UNNUMBERED_IPV4_ADJACENCY:
-			PATHD_FORMAT("%*sNAI: %pI6(%u)/%pI6(%u)\n", ps, "",
-				     &hop->nai.local_addr.ipaddr_v6,
-				     hop->nai.local_iface,
-				     &hop->nai.remote_addr.ipaddr_v6,
-				     hop->nai.remote_iface);
+			PATHD_FORMAT("%*sNAI: %pI4(%u)/%pI4(%u)\n", ps, "",
+				     &hop->nai.local_addr.ipaddr_v4, hop->nai.local_iface,
+				     &hop->nai.remote_addr.ipaddr_v4, hop->nai.remote_iface);
 			break;
 		case PCEP_SR_SUBOBJ_NAI_ABSENT:
 		case PCEP_SR_SUBOBJ_NAI_LINK_LOCAL_IPV6_ADJACENCY:
