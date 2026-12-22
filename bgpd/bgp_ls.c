@@ -888,6 +888,12 @@ int bgp_nlri_parse_ls(struct peer *peer, struct attr *attr, struct bgp_nlri *pac
 	stream_put(s, packet->nlri, packet->length);
 	stream_set_getp(s, 0);
 
+	/* cache the incoming attr to avoid repeated intern */
+	if (attr) {
+		memset(&attr->attr_intern_reuse, 0, sizeof(attr->attr_intern_reuse));
+		attr->attr_intern_reuse.parsed_attr = attr;
+	}
+
 	while (STREAM_READABLE(s) > 0) {
 		nlri = bgp_ls_nlri_alloc();
 		if (!nlri) {
@@ -932,6 +938,10 @@ int bgp_nlri_parse_ls(struct peer *peer, struct attr *attr, struct bgp_nlri *pac
 	}
 
 done:
+	/* Reset the attr_intern_reuse cache */
+	if (attr)
+		memset(&attr->attr_intern_reuse, 0, sizeof(attr->attr_intern_reuse));
+
 	stream_free(s);
 	return ret;
 }
