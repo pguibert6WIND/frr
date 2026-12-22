@@ -17,7 +17,8 @@ r3 sets an AIGP metric on its exported VPN routes, and AIGP is enabled on
 the eBGP sessions between r2, rs200 and r3: r2 and r1 receive the AIGP
 metric. r2 increases it towards rr100 with "set aigp-metric +1".
 r1 sets an AIGP metric on its exported VPN routes and on its
-labeled-unicast route 192.0.2.1/32: r3 receives the sum of both.
+labeled-unicast route 192.0.2.1/32: r3 receives the sum of both, also
+when r2 has soft-reconfiguration inbound on its labeled-unicast session.
 
 
 +----------+          +----+--------+              +--------+              +--------+-----+
@@ -551,6 +552,71 @@ route-map aigp-lu permit 10
 
     result = check_vpn_aigp_metric(r2, "444:1", "172.31.0.0/24", 10)
     assert result is True, result
+    result = check_vpn_aigp_metric(r3, "444:1", "172.31.0.0/24", None)
+    assert result is True, result
+
+
+def test_aigp_lu_soft_reconfiguration_inbound():
+    """
+    r2 enables soft-reconfiguration inbound on its labeled-unicast session
+    with rr100, and r1 sets an AIGP metric of 20 on the labeled-unicast
+    route 192.0.2.1/32. r2 receives 192.0.2.1/32 with this AIGP metric,
+    and r3 receives 172.31.0.0/24 with an AIGP metric of 10 + 20.
+    """
+    tgen = get_topogen()
+    if tgen.routers_have_failure():
+        pytest.skip(tgen.errors)
+
+    r1 = tgen.gears["r1"]
+    r2 = tgen.gears["r2"]
+    r3 = tgen.gears["r3"]
+
+    def _check_lu_aigp_metric(aigp):
+        output = r2.vtysh_cmd(
+            "show bgp ipv4 labeled-unicast 192.0.2.1/32 json", isjson=True
+        )
+        expected = {"paths": [{"aigpMetric": aigp}]}
+        return topotest.json_cmp(output, expected)
+
+    r2.vtysh_cmd(
+        """
+configure terminal
+router bgp 65500
+ address-family ipv4 labeled-unicast
+  neighbor 192.168.0.100 soft-reconfiguration inbound
+"""
+    )
+    r1.vtysh_cmd(
+        """
+configure terminal
+route-map aigp-lu permit 10
+ set aigp-metric 20
+"""
+    )
+
+    _, result = topotest.run_and_expect(
+        functools.partial(_check_lu_aigp_metric, 20), None, count=60, wait=1
+    )
+    assert result is None, "r2, {}".format(result)
+    result = check_vpn_aigp_metric(r3, "444:1", "172.31.0.0/24", 30)
+    assert result is True, result
+
+    r1.vtysh_cmd(
+        """
+configure terminal
+route-map aigp-lu permit 10
+ no set aigp-metric
+"""
+    )
+    r2.vtysh_cmd(
+        """
+configure terminal
+router bgp 65500
+ address-family ipv4 labeled-unicast
+  no neighbor 192.168.0.100 soft-reconfiguration inbound
+"""
+    )
+
     result = check_vpn_aigp_metric(r3, "444:1", "172.31.0.0/24", None)
     assert result is True, result
 
